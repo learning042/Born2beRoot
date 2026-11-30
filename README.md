@@ -1,4 +1,3 @@
-# Born2beRoot
 *This project has been created as part of the 42 curriculum by <login>.*
 
 # Born2beRoot
@@ -30,17 +29,14 @@ share those resources among one or more isolated guest machines [3], [4]. In thi
 guest machines can live on the same physical host.
 
 #### Pros and cons
- Pros                                                  Cons
- • Runs several operating systems on the               • Is less efficient and slower than a dedicated
-   same physical computer.                               physical computer.
- • Provides secure, isolated environments for          • Running many VMs on one host can cause
-   testing and development.                              unstable performance if the hardware
- • Is a safe place to experiment without                 requirements are not met.
-   affecting the host system.
- • Makes it possible to run older operating
-   systems and applications.
- • Makes backup and restoration of a whole
-   system state easy.
+
+| Pros | Cons |
+|---|---|
+| Runs several operating systems on the same physical computer. | Is less efficient and slower than a dedicated physical computer. |
+| Provides secure, isolated environments for testing and development. | Running many VMs on one host can cause unstable performance if the hardware requirements are not met. |
+| Is a safe place to experiment without affecting the host system. | |
+| Makes it possible to run older operating systems and applications. | |
+| Makes backup and restoration of a whole system state easy. | |
 
 **Table 1: Pros and cons of virtual machines [5]**
 
@@ -77,39 +73,28 @@ hypervisor runs. Both types create system VMs. What changes is who controls the 
   system (Windows, macOS, Linux). When a VM needs the hardware, the request goes through the
   hypervisor and then through the host OS, which adds a layer. In exchange, it is easy to install and
   use on a personal computer. Examples: VirtualBox (used in this project) and VMware Workstation.
-Read the figure from the bottom to the top: each box rests on the one below it. In type 1, the
-hypervisor sits directly on the hardware; in type 2, the host OS sits between the hardware and the
-hypervisor.
-                 Type 1 (bare metal)                                          Type 2 (hosted)
-                                                                       VM 1                            VM 2
-                                                                       Apps                            Apps
-                                                                     Guest OS                      Guest OS
-         VM 1                              VM 2
-         Apps                              Apps                        Hypervisor (e.g., VirtualBox)
-       Guest OS                          Guest OS                      an application running on the host OS
+**Figure 1: Type 1 and type 2 hypervisors**
 
+```text
+TYPE 1 — BARE METAL                 TYPE 2 — HOSTED
+┌──────────────┐ ┌──────────────┐   ┌──────────────┐ ┌──────────────┐
+│ VM 1         │ │ VM 2         │   │ VM 1         │ │ VM 2         │
+│ Apps         │ │ Apps         │   │ Apps         │ │ Apps         │
+│ Guest OS     │ │ Guest OS     │   │ Guest OS     │ │ Guest OS     │
+└──────────────┘ └──────────────┘   └──────────────┘ └──────────────┘
+┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ Hypervisor (e.g. ESXi)       │   │ Hypervisor (e.g. VirtualBox)  │
+│ controls hardware directly   │   │ runs as an application        │
+└──────────────────────────────┘   └──────────────────────────────┘
+┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ Hardware                     │   │ Host operating system         │
+└──────────────────────────────┘   │ controls the hardware         │
+                                   ├──────────────────────────────┤
+                                   │ Hardware                     │
+                                   └──────────────────────────────┘
+```
 
-            Hypervisor (e.g., ESXi)                                       Host operating system
-                controls the hardware directly                                 controls the hardware
-
-
-                        Hardware                                                   Hardware
-                               Virtual machines     Hypervisor      Host OS       Hardware
-
-**Figure 1: Type 1 and type 2 hypervisors. In type 1 the hypervisor controls the hardware; in type 2**
-         the host operating system does, and the hypervisor is just one of its applications.
-
-                                        Type 1 (bare metal)                   Type 2 (hosted)
- Runs on                                Directly on the hardware              On top of a host operating
-                                                                              system
- Who controls the hardware              The hypervisor                        The host operating system
- Overhead                               Lower                                 Higher (extra host OS layer)
- Installation                           Dedicated machine, more               Like any other application
-                                        complex setup
- Typical use                            Servers, data centers and             Personal computers, testing
-                                        clouds                                and learning
- Examples                               VMware ESXi, Xen                      VirtualBox, VMware
-                                                                              Workstation
+Read from the bottom up: in type 1, the hypervisor sits directly on the hardware. In type 2, the host OS sits between the hardware and the hypervisor.
 
 **Table 2: Type 1 vs. type 2 hypervisors**
 
@@ -117,22 +102,13 @@ hypervisor.
 The subject allows VirtualBox, or UTM when VirtualBox cannot be used (typically on Apple Silicon
 Macs). Both are type 2 hypervisors and both are free.
 
-                              VirtualBox                                UTM
- Host systems                 Windows, Linux, macOS on Intel            macOS (Intel and Apple Silicon),
-                                                                        iOS
-
-
-
-                        VirtualBox                              UTM
- Guest architecture     Mainly x86/amd64 (same as the           Can run ARM natively on Apple
-                        host)                                   Silicon and emulate other
-                                                                architectures (slower)
- Based on               Its own hypervisor (Oracle)             QEMU, with Apple’s virtualization
-                                                                framework when the architecture
-                                                                matches
- Disk file of the VM    .vdi                                    .qcow2
-
- Best suited for        Most PCs and Intel Macs                 Apple Silicon Macs
+| Feature | VirtualBox | UTM |
+|---|---|---|
+| Host systems | Windows, Linux, macOS on Intel | macOS (Intel and Apple Silicon), iOS |
+| Guest architecture | Mainly x86/amd64 (same as the host) | Can run ARM natively on Apple Silicon and emulate other architectures (slower) |
+| Based on | Its own hypervisor (Oracle) | QEMU, with Apple’s virtualization framework when the architecture matches |
+| VM disk file | `.vdi` | `.qcow2` |
+| Best suited for | Most PCs and Intel Macs | Apple Silicon Macs |
 
 **Table 3: VirtualBox vs. UTM**
 
@@ -148,18 +124,36 @@ are MAC and DAC [9], [10].
    security environments such as military, government and classified systems.
 
 
-
-
-
 **Figure 2: Mandatory Access Control (MAC)**
+
+```text
+Central security policy
+          │
+          ▼
+   Access decision
+          │
+          ▼
+     User / process ──requests──▶ Resource
+          │                         │
+          └──── policy enforced ────┘
+```
+
 • Discretionary Access Control (DAC): the owner of a resource decides who is allowed to access
   it and which actions they can perform.
 
 
-
-
-
 **Figure 3: Discretionary Access Control (DAC)**
+
+```text
+Resource owner
+      │ sets permissions
+      ▼
+ Access decision ◀── user / process requests access
+      │
+      ▼
+   Resource
+```
+
 
 
 
@@ -167,17 +161,13 @@ are MAC and DAC [9], [10].
 
 ##### DAC vs. MAC
 
- DAC                                                  MAC
- Permissions are controlled by resource owners.       Permissions are controlled by a centrally
-                                                      defined security policy.
- Owners can grant or revoke access to their           Resource owners cannot override mandatory
- resources.                                           security restrictions.
- Traditionally relies on users, groups and file       Relies on security policies, labels and contexts.
- permissions.
- Users with appropriate permissions can modify        Only authorized administrators can modify the
- access rights (e.g., with chmod).                    security policy.
- Example: traditional Linux file permissions.         Example: SELinux and other MAC
-                                                      frameworks.
+| DAC | MAC |
+|---|---|
+| Permissions are controlled by resource owners. | Permissions are controlled by a centrally defined security policy. |
+| Owners can grant or revoke access to their resources. | Resource owners cannot override mandatory security restrictions. |
+| Traditionally relies on users, groups and file permissions. | Relies on security policies, labels and contexts. |
+| Users with appropriate permissions can modify access rights (e.g., with `chmod`). | Only authorized administrators can modify the security policy. |
+| Example: traditional Linux file permissions. | Example: SELinux and other MAC frameworks. |
 
 **Table 4: DAC vs. MAC**
 
@@ -188,14 +178,13 @@ On Linux, MAC is implemented through Linux Security Modules (LSM) [11]:
 • AppArmor: enforces application-specific security profiles, based on file paths.
 The subject requires AppArmor to be running at startup on Debian, and SELinux on Rocky Linux.
 
-                               AppArmor                              SELinux
- Used by default on            Debian, Ubuntu                        RHEL, Rocky Linux, Fedora
- How it identifies resources   By file path                          By label (security context)
- Policy                        One profile per application           System-wide policy with types
-                                                                     and roles
- Learning curve                Lower                                 Higher, but more granular
- Check the status              aa-status                             sestatus
-
+| Feature | AppArmor | SELinux |
+|---|---|---|
+| Used by default on | Debian, Ubuntu | RHEL, Rocky Linux, Fedora |
+| How it identifies resources | By file path | By label (security context) |
+| Policy | One profile per application | System-wide policy with types and roles |
+| Learning curve | Lower | Higher, but more granular |
+| Check the status | `aa-status` | `sestatus` |
 
 **Table 5: AppArmor vs. SELinux**
 
@@ -254,25 +243,20 @@ The same lsblk example has two more partitions that are outside the encrypted la
 
 
 
-      Linux Unified Key Setup, the standard disk encryption format on Linux. The decrypted device appears under /dev/
-mapper, with a name such as sda5_crypt.
+**Figure 4: Layers of an encrypted LVM setup (based on the partitioning example of the subject)**
+
+```text
+Disk sda
+  └── Partition sda5
+       └── Encrypted device (LUKS): sda5_crypt
+            └── Physical Volume (PV)
+                 └── Volume Group (VG)
+                      ├── Logical Volume root  → mounted on /
+                      ├── Logical Volume swap  → [SWAP]
+                      └── Logical Volume home  → mounted on /home
+```
 
 
-
-                                               Disk sda
-                                                   ↓
-                                             Partition sda5
-                                                   ↓
-                              Encrypted device (LUKS) sda5_crypt
-                                                   ↓
-                                         Physical Volume (PV)
-                                                   ↓
-                                          Volume Group (VG)
-                                                   ↓
-                       LV root                  LV swap               LV home
-                     mounted on /               [SWAP]            mounted on /home
-
-**Figure 4: Layers of an encrypted LVM setup (based on the partitioning example of the subject).**
 
 ### Package manager
 A package manager is software that automates the installation, upgrade, configuration and removal
@@ -283,42 +267,28 @@ are rpm (low-level) and dnf (high-level). On Debian you can also install aptitud
 extra features compared to apt.
 
 #### APT vs. Aptitude
- APT                                                   Aptitude
- Command line only                                     Command line and TUI (interactive interface)
- Installed by default on Debian                        Must be installed separately
- The dependency resolver gives one solution or         The resolver can offer alternative solutions
- fails                                                 (including removals and downgrades)
- Cannot explain why a package is installed             Can explain why a package is installed or
-                                                       cannot be installed (why, why-not)
- Can only hold a package                               Can hold a package or forbid a specific version
+| APT | Aptitude |
+|---|---|
+| Command line only | Command line and TUI (interactive interface) |
+| Installed by default on Debian | Must be installed separately |
+| The dependency resolver gives one solution or fails | The resolver can offer alternative solutions (including removals and downgrades) |
+| Cannot explain why a package is installed | Can explain why a package is installed or cannot be installed (`why`, `why-not`) |
+| Can only hold a package | Can hold a package or forbid a specific version |
 
 **Table 6: APT vs. Aptitude [21], [22]**
 For more details, see the manual pages [23], [24] and the Debian aptitude manual [25].
 
 #### Debian vs. Rocky Linux
-                             Debian                                  Rocky Linux
- Origin                      Community project, independent          Community rebuild, binary-
-                                                                     compatible with Red Hat
-                                                                     Enterprise Linux (RHEL)
-
-
-
-
-                                      Debian                                    Rocky Linux
- Package tools                        dpkg, apt (and aptitude)                  rpm, dnf
-
- Default MAC                          AppArmor                                  SELinux
- Default firewall front-end           UFW (installed separately)                firewalld
- Releases                             Stable release roughly every two          Follows RHEL major releases,
-                                      years, with long community                with a very long support cycle
-                                      support                                   (up to about 10 years)
- Advantages                           Easier for beginners, huge                Enterprise-oriented, strong
-                                      package repository, lightweight           security defaults, stable and
-                                                                                predictable for servers
- Disadvantages                        Older package versions in stable          More complex setup (SELinux,
-                                                                                firewalld), smaller community
-                                                                                for desktop-style needs
- Used here                            Yes                                       No
+| Feature | Debian | Rocky Linux |
+|---|---|---|
+| Origin | Community project, independent | Community rebuild, binary-compatible with Red Hat Enterprise Linux (RHEL) |
+| Package tools | `dpkg`, `apt` (and `aptitude`) | `rpm`, `dnf` |
+| Default MAC | AppArmor | SELinux |
+| Default firewall front-end | UFW (installed separately) | firewalld |
+| Releases | Stable release roughly every two years, with long community support | Follows RHEL major releases, with a very long support cycle (up to about 10 years) |
+| Advantages | Easier for beginners, huge package repository, lightweight | Enterprise-oriented, strong security defaults, stable and predictable for servers |
+| Disadvantages | Older package versions in stable | More complex setup (SELinux, firewalld), smaller community for desktop-style needs |
+| Used here | Yes | No |
 
 **Table 7: Debian vs. Rocky Linux**
 
@@ -332,16 +302,15 @@ A port is a numbered channel that directs the traffic to a specific service runn
 port 22 is where SSH is expected, it is one of the first things firewalls and security teams control
 when managing remote access.
 After the client connects to the port, this is what happens [29]:
-### Both sides negotiate which encryption algorithms to use.
-### They perform a Diffie-Hellman key exchange: each side generates a private value and shares only
+1. Both sides negotiate which encryption algorithms to use.
+2. They perform a Diffie-Hellman key exchange: each side generates a private value and shares only
    the corresponding public value. Using the other side’s public value, both compute the same shared
    secret without it ever crossing the network. That secret is used to encrypt the rest of the session.
    During this exchange the server sends its host key (a public key) and signs the exchange with the
    matching private key, which proves that it is the real server.
-### The client checks the fingerprint of the host key against the record it has stored (in ~/.ssh/
-   known_hosts). On the first connection there is no record, so the client asks you to confirm it; if
+3. The client checks the fingerprint of the host key against the record it has stored (in `~/.ssh/known_hosts`). On the first connection there is no record, so the client asks you to confirm it; if
    the key changes later, the client warns you.
-### The client authenticates, with a password or with a key pair. Public-key algorithms such as RSA
+4. The client authenticates, with a password or with a key pair. Public-key algorithms such as RSA
    [30] are used for the server’s identity and for key-based authentication.
 
 #### Use cases
@@ -349,7 +318,7 @@ After the client connects to the port, this is what happens [29]:
 • Secure file transfer with scp and sftp.
 • Tunneling and port forwarding, to reach services through an encrypted channel.
 • Git over SSH, to authenticate against remote repositories without typing a password.
-      Transmission Control Protocol, a reliable, connection-oriented transport protocol [28].
+Transmission Control Protocol (TCP) is a reliable, connection-oriented transport protocol [28].
 
 
 #### Installing and using SSH on Debian
@@ -389,11 +358,20 @@ The -p option selects a custom port. The client connects to port 4241 of the hos
 that traffic to port 4242 of the VM, where sshd is listening. To connect from another machine, use
 the host’s IP address instead of localhost.
 
-                Host                        VirtualBox port forwarding                        VM
- ssh user@localhost -p              →        host 4241 → guest 4242              →   sshd listening on 4242
+**Figure 5: Path of an SSH connection to the VM through port forwarding**
 
+```text
+SSH client on host
+  ssh <VM_user>@localhost -p 4241
+          │
+          ▼
+VirtualBox port forwarding
+  host port 4241 ───────────────▶ guest port 4242
+                                      │
+                                      ▼
+                              sshd listening on 4242
+```
 
-**Figure 5: Path of an SSH connection to the VM through port forwarding.**
 
 ### Firewall
 A firewall is a network security device or software that monitors, filters and controls incoming and
@@ -405,7 +383,7 @@ for UFW, since Debian is used here. UFW (Uncomplicated Firewall) is a simpler fr
 
 
 
-      A daemon is a program that runs in the background, waiting for requests.
+A daemon is a program that runs in the background, waiting for requests.
 
 
 firewall rules: it is easier to use than firewalld, with less advanced features (such as zones), but it is
@@ -414,37 +392,24 @@ Install UFW with sudo apt install ufw. The subject says that only port 4242 must
 it is used by SSH. Allow it before enabling the firewall, so you do not cut your own SSH connection,
 and then check the result:
 
-  sudo ufw allow 4242
-  sudo ufw enable
-  sudo ufw status
-
-
-
- Feature                  UFW                                      firewalld
- Full name                Uncomplicated Firewall                   Firewall daemon
- Purpose                  Simple front-end to make firewall        Dynamic firewall manager with
-                          rules easy to write                      support for network zones
- Default distributions    Debian, Ubuntu                           RHEL, Rocky Linux, CentOS,
-                                                                   Fedora
- Backend                  iptables or nftables                     nftables (iptables in older versions)
- Rule model               Simple list of allow/deny rules per      Zones with different trust levels,
-                          port or service                          each with its own services and
-                                                                   ports
- Configuration tool       ufw                                      firewall-cmd (CLI), firewall-
-                                                                   config (GUI)
-
- Open a port              ufw allow 4242                           firewall-cmd --permanent --
-                                                                   add-port=4242/tcp
-
- Apply changes            Rules are applied immediately and        Runtime and permanent
-                          persist                                  configurations are separate: --
-                                                                   permanent saves, --reload loads
-
- Check status             ufw status                               firewall-cmd --list-all
-
- Learning curve           Low                                      Medium
- Best suited for          Simple servers and personal              Complex setups with several
-                          machines                                 networks or interfaces
+```bash
+sudo ufw allow 4242
+sudo ufw enable
+sudo ufw status
+```
+| Feature | UFW | firewalld |
+|---|---|---|
+| Full name | Uncomplicated Firewall | Firewall daemon |
+| Purpose | Simple front-end to make firewall rules easy to write | Dynamic firewall manager with support for network zones |
+| Default distributions | Debian, Ubuntu | RHEL, Rocky Linux, CentOS, Fedora |
+| Backend | iptables or nftables | nftables (iptables in older versions) |
+| Rule model | Simple list of allow/deny rules per port or service | Zones with different trust levels, each with its own services and ports |
+| Configuration tool | `ufw` | `firewall-cmd` (CLI), `firewall-config` (GUI) |
+| Open a port | `ufw allow 4242` | `firewall-cmd --permanent --add-port=4242/tcp` |
+| Apply changes | Rules are applied immediately and persist | Runtime and permanent configurations are separate: `--permanent` saves, `--reload` loads |
+| Check status | `ufw status` | `firewall-cmd --list-all` |
+| Learning curve | Low | Medium |
+| Best suited for | Simple servers and personal machines | Complex setups with several networks or interfaces |
 
 **Table 8: Comparison between UFW and firewalld**
 
@@ -459,30 +424,18 @@ are the ones managed with the commands below.
 
 
 
- Command                                              Description
- sudo adduser <username>                              Create a new user (also creates its home
-                                                      directory and asks for a password). It is the
-                                                      friendly Debian wrapper around the lower-level
-                                                      useradd.
-
- sudo addgroup <groupname>                            Create a new group. Like adduser, it is a
-                                                      friendly wrapper around the lower-level
-                                                      groupadd.
-
- sudo adduser <username> <groupname>                  Add an existing user to a group. The user
-                                                      must log out and in again for the change to
-                                                      apply to the current session.
- sudo deluser <username> <groupname>                  Remove a user from a specific group (the user
-                                                      itself is not deleted).
- sudo deluser --remove-home <username>                Delete a user and its home directory.
- sudo delgroup <groupname>                            Delete a group (it must not be the primary
-                                                      group of any user).
- getent group <groupname>                             Show a group’s entry (name, GID and
-                                                      members), useful to check that it exists and
-                                                      who belongs to it.
- groups <username>                                    List the groups a user belongs to.
- id <username>                                        Show the UID, GID and all groups of a user.
- sudo passwd <username>                               Change a user’s password.
+| Command | Description |
+|---|---|
+| `sudo adduser <username>` | Create a new user, home directory and password; Debian wrapper around `useradd`. |
+| `sudo addgroup <groupname>` | Create a group; wrapper around `groupadd`. |
+| `sudo adduser <username> <groupname>` | Add an existing user to a group. Log out and back in for the change to apply to the current session. |
+| `sudo deluser <username> <groupname>` | Remove a user from a specific group without deleting the user. |
+| `sudo deluser --remove-home <username>` | Delete a user and their home directory. |
+| `sudo delgroup <groupname>` | Delete a group (it must not be a user's primary group). |
+| `getent group <groupname>` | Show a group's entry (name, GID and members). |
+| `groups <username>` | List the groups a user belongs to. |
+| `id <username>` | Show the UID, GID and all groups of a user. |
+| `sudo passwd <username>` | Change a user's password. |
 
 **Table 9: Commands to manage users and groups**
 
@@ -519,17 +472,17 @@ groups, etc.), in the order configured in /etc/nsswitch.conf. For local groups i
 reading /etc/group, but getent is more reliable because it does not require knowing where the data
 is stored. Its output has the format name:x:GID:members, for example:
 
-  sudo:x:27:wil
-
-
+```text
+sudo:x:27:wil
+```
 Here sudo is the group name, x means the group password is not used, 27 is the GID, and wil is the
 list of members (separated by commas). If the group does not exist, nothing is printed.
 groups vs. id: groups only lists group names. id also shows the numbers, which is useful to know
 the primary group:
 
-  uid=1000(wil) gid=1000(wil) groups=1000(wil),27(sudo),1001(user42)
-
-
+```bash
+uid=1000(wil) gid=1000(wil) groups=1000(wil),27(sudo),1001(user42)
+```
 Here gid is the primary group, and groups lists all of them (primary and secondary).
 Why adduser? adduser is a higher-level, friendlier command built on top of the low-level useradd
 [38]. With useradd you have to pass every option yourself (home directory, shell, password…). adduser
@@ -541,68 +494,25 @@ The subject asks for a script, monitoring.sh, written in bash, that shows inform
 system on all terminals at startup and every 10 minutes. These are the commands used to build it
 [39], [40]:
 
- Command                                  Description
- uname                                    Short for “Unix name”. Prints system information.
-                                          Without options it is the same as -s (kernel name); -a
-                                          prints everything. You can check the options of every
-                                          command with --help and with the manual pages
-                                          (man).
- grep [pattern] [file]                    Stands for g/re/p (global, regular expression, print).
-                                          Searches a file (or a stream) for lines that match the
-                                          pattern and prints them.
- wc [file]                                Word count. Without options it prints the number of
-                                          lines (-l), words (-w) and bytes (-c). It also counts the
-                                          lines of a pipe, as in ... | wc -l.
- free                                     Displays the total amount of free and used physical and
-                                          swap memory, as well as the buffers and caches used by
-                                          the kernel. The information is read from /proc/meminfo.
-                                          The option --mega shows the values in MB (decimal)
-
-
-
-
-
- Command                               Description
-                                       and --mebi (or -m) in MiB (binary); see the section
-                                       about units.
- df                                    Disk free: reports file system disk space usage. The
-                                       option --block-size=SIZE (short form -B) chooses the
-                                       unit: -BMB shows the sizes in MB (decimal) and -BM (or
-                                       -m) in MiB (binary); see the section about units.
-
- awk [options] 'pattern {action}'      The name comes from its creators: Alfred Aho, Peter
-                                       Weinberger and Brian Kernighan (Bell Labs, 1977). It
-                                       reads text line by line, splits each line into columns, and
-                                       lets you select, filter or calculate with those columns.
-                                       The pattern selects which lines to process and the
-                                       action is what is done with them.
-
- lscpu                                 Displays information about the CPU architecture, such
-                                       as the number of sockets (physical processors).
- vmstat [options] [delay [count]]      Shows virtual memory statistics, including the
-                                       percentage of CPU time spent idle (column id). vmstat
-                                       1 2 takes two samples, one second apart.
-
- tail [options] [file]                 Outputs the last part of files (the last 10 lines by
-                                       default).
- who                                   Shows who is logged on. who -b shows the time of the
-                                       last system boot.
- lsblk                                 Lists block devices (except RAM disks). Used here to
-                                       detect whether LVM is in use.
- ss                                    Dumps socket statistics, similar to netstat but with
-                                       more TCP and state information.
- users                                 Prints the names of the users currently logged in.
- hostname                              Shows or sets the system’s host name. With -I it prints
-                                       the IP addresses.
- ip [object]                           Shows and manipulates routing, network devices,
-                                       interfaces and tunnels. Here the object is link, which
-                                       shows the network devices (and their MAC addresses).
- journalctl                            Queries the journal of systemd, the suite that runs as
-                                       the first process (PID 1) and manages the system’s
-                                       background services. Here it is used to count the
-                                       commands executed with sudo.
- wall                                  “Write all”: sends a message to the terminals of all
-                                       logged users.
+| Command | Description |
+|---|---|
+| `uname` | Prints system information; `-a` prints all details. |
+| `grep [pattern] [file]` | Searches a file or stream for matching lines. |
+| `wc [file]` | Counts lines, words and bytes; `wc -l` counts lines in a pipe. |
+| `free` | Displays RAM and swap usage; `--mega` uses decimal MB, `--mebi`/`-m` uses MiB. |
+| `df` | Reports filesystem space; `-BMB` uses decimal MB, `-BM`/`-m` uses MiB. |
+| `awk [options] 'pattern {action}'` | Reads text line by line, splits it into columns, and selects or processes rows. |
+| `lscpu` | Displays CPU architecture information, including sockets. |
+| `vmstat [options] [delay [count]]` | Shows virtual-memory statistics; `vmstat 1 2` takes two samples one second apart. |
+| `tail [options] [file]` | Outputs the last part of a file (10 lines by default). |
+| `who` | Shows logged-in users; `who -b` shows the last boot time. |
+| `lsblk` | Lists block devices; used to detect LVM. |
+| `ss` | Displays socket statistics. |
+| `users` | Prints names of currently logged-in users. |
+| `hostname` | Shows or sets the hostname; `-I` prints IP addresses. |
+| `ip link` | Shows network interfaces and their MAC addresses. |
+| `journalctl` | Queries the systemd journal; used to count sudo commands. |
+| `wall` | Sends a message to all logged-in terminals. |
 
 **Table 10: Commands used in the monitoring script**
 
@@ -619,36 +529,36 @@ are naturally powers of two. Since 210 = 1024 is close to 1000, for a long time 
 SSDs sell the capacity in decimal units. To remove the ambiguity, the IEC created the binary prefixes
 (KiB, MiB, GiB) in the late 1990s.
 
- Unit          Symbol     Bytes                                                         System
- Megabyte      MB         106 = 1 000 000                                               Decimal (SI)
- Mebibyte      MiB        220 = 1 048 576                                               Binary (IEC)
- Gigabyte      GB         109 = 1 000 000 000                                           Decimal (SI)
- Gibibyte      GiB        230 = 1 073 741 824                                           Binary (IEC)
+| Unit | Symbol | Bytes | System |
+|---|---|---:|---|
+| Megabyte | MB | 10⁶ = 1,000,000 | Decimal (SI) |
+| Mebibyte | MiB | 2²⁰ = 1,048,576 | Binary (IEC) |
+| Gigabyte | GB | 10⁹ = 1,000,000,000 | Decimal (SI) |
+| Gibibyte | GiB | 2³⁰ = 1,073,741,824 | Binary (IEC) |
 
 **Table 11: Decimal and binary units**
 The difference grows with the prefix: 1 GiB is about 7.4% larger than 1 GB. That is why a disk sold
 as 500 GB appears as roughly 466 GiB in the tools that count in powers of 1024.
 The tools of the script can print in both systems:
 
-         Decimal (MB, GB)                                  Binary (MiB, GiB)
- free    --mega, --giga                                    --mebi (or -m), --gibi (or -g)
-
- df      --block-size=MB, --block-size=GB                  --block-size=M (or -m), --block-size=G
-
+| Tool | Decimal (MB, GB) | Binary (MiB, GiB) |
+|---|---|---|
+| `free` | `--mega`, `--giga` | `--mebi` (or `-m`), `--gibi` (or `-g`) |
+| `df` | `--block-size=MB`, `--block-size=GB` | `--block-size=M` (or `-m`), `--block-size=G` |
 
 **Table 12: Options to choose the unit**
 For df, the option that chooses the unit is --block-size=SIZE (short form -B). SIZE is a number (1
 by default) followed by a unit: M, G… mean powers of 1024 (MiB, GiB), while MB, GB… mean powers of
-### So --block-size=MB shows everything in MB, and -m is just a shortcut for --block-size=1M.
--BMB is the short form of --block-size=MB.
+`--block-size=MB` shows everything in MB, and `-m` is just a shortcut for `--block-size=1M`.
+-BMB is the short form of `--block-size=MB`.
 
 The options -h and -H (“human readable”) are not the same thing: they choose a different unit for
 each line (powers of 1024 for -h, of 1000 for -H), and -h prints M and G even though they mean MiB
 and GiB. Since every line may have its own unit, they are not suitable for summing values in a script.
-Also, a fixed unit larger than needed is rounded up: with --block-size=G, a file system that uses 6.6
+Also, a fixed unit larger than needed is rounded up: with `--block-size=G`, a file system that uses 6.6
 GiB is shown as 7G, so a smaller unit such as MB is more precise.
 The important rule is never to mix the systems: the unit in the label must be the one used in
-the calculation. The script above uses the decimal system everywhere (free --mega, df -BMB and /
+the calculation. The script above uses the decimal system everywhere (`free --mega`, `df -BMB` and /
 1000), so the labels MB and GB are correct. The percentages do not depend on the unit.
 
 The example of the subject writes MB and Gb without saying which system it uses, so either one is
@@ -658,9 +568,10 @@ would be gigabits and GB is the correct label). To get the binary version, chang
 
 The final script is the following:
 
-  #!/bin/bash
+```bash
+#!/bin/bash
 
-  # Architecture of the OS and kernel version
+# Architecture of the OS and kernel version
 
 
 
@@ -675,19 +586,16 @@ cpu_virtual=$(grep -c "^processor" /proc/cpuinfo)
 # See the section "Units: MB vs. MiB".
 
 # RAM (in MB)
-ram_total=$(free --mega | awk '$1 == "Mem:" {print $2}')
-ram_used=$(free --mega | awk '$1 == "Mem:" {print $3}')
-ram_pct=$(free --mega | awk '$1 == "Mem:" {printf("%.2f", $3 / $2 * 100)}')
+ram_total=$(`free --mega` | awk '$1 == "Mem:" {print $2}')
+ram_used=$(`free --mega` | awk '$1 == "Mem:" {print $3}')
+ram_pct=$(`free --mega` | awk '$1 == "Mem:" {printf("%.2f", $3 / $2 * 100)}')
 
 # Disk: only real devices ("^/dev/"), without /boot.
-# df -BMB (--block-size=MB) prints in MB (1000^2 bytes); the total is converted to
+# `df -BMB` (`--block-size=MB`) prints in MB (1000^2 bytes); the total is converted to
 GB (/ 1000).
-disk_used=$(df -BMB | grep "^/dev/" | grep -v "/boot" | awk '{used += $3} END
-{print used}')
-disk_total=$(df -BMB | grep "^/dev/" | grep -v "/boot" | awk '{total += $2} END
-{printf("%.1f", total / 1000)}')
-disk_pct=$(df -BMB | grep "^/dev/" | grep -v "/boot" | awk '{used += $3; total +=
-$2} END {printf("%d", used / total * 100)}')
+disk_used=$(`df -BMB` | grep "^/dev/" | grep -v "/boot" | awk '{used += $3} END {print used}')
+disk_total=$(`df -BMB` | grep "^/dev/" | grep -v "/boot" | awk '{total += $2} END {printf("%.1f", total / 1000)}')
+disk_pct=$(`df -BMB` | grep "^/dev/" | grep -v "/boot" | awk '{used += $3; total += $2} END {printf("%d", used / total * 100)}')
 
 # CPU load: 100 - idle (column 15 of the last vmstat sample)
 cpu_load=$(vmstat 1 2 | tail -n 1 | awk '{printf("%.1f%%", 100 - $15)}')
@@ -712,20 +620,20 @@ mac_addr=$(ip link | grep "link/ether" | awk '{print $2}')
 sudo_cmds=$(journalctl _COMM=sudo | grep -c "COMMAND")
 
 wall "
-    #Architecture: $arch
-    #Physical CPU: $cpu_physical
-    #vCPU: $cpu_virtual
-    #Memory Usage: $ram_used/${ram_total}MB ($ram_pct%)
-    #Disk Usage: ${disk_used}MB/${disk_total}GB ($disk_pct%)
-    #CPU load: $cpu_load
-    #Last boot: $last_boot
-    #LVM use: $lvm_use
-    #TCP Connections: $tcp_conn ESTABLISHED
-    #User log: $users_log
-    #Network: IP $ip_addr ($mac_addr)
-    #Sudo: $sudo_cmds cmd
+  #Architecture: $arch
+  #Physical CPU: $cpu_physical
+  #vCPU: $cpu_virtual
+  #Memory Usage: $ram_used/${ram_total}MB ($ram_pct%)
+  #Disk Usage: ${disk_used}MB/${disk_total}GB ($disk_pct%)
+  #CPU load: $cpu_load
+  #Last boot: $last_boot
+  #LVM use: $lvm_use
+  #TCP Connections: $tcp_conn ESTABLISHED
+  #User log: $users_log
+  #Network: IP $ip_addr ($mac_addr)
+  #Sudo: $sudo_cmds cmd
 "
-
+```
 
 
 
@@ -736,26 +644,31 @@ define. The schedule is stored in a file called crontab (cron table). Since the 
 10 minutes, cron is the tool used to schedule it.
 First, we open the crontab of root with:
 
-  sudo crontab -u root -e
-
-
+```bash
+`sudo crontab -u root -e`
+```
 • crontab: the command that manages the scheduled tasks.
 • -u root: edit the crontab that belongs to root, so the script runs with root privileges (needed to
   read the journal with the sudo logs; wall itself does not require root).
 • -e: open the file in a text editor. When we save and exit, cron loads the new schedule automatically.
 At the end of the file, we add the line that schedules the script (with the real path of the file):
 
-  */10 * * * * bash /home/your_username/monitoring.sh
+```bash
+*/10 * * * * bash /home/your_username/monitoring.sh
+```
+**Figure 6: Fields of a crontab line**
+
+```text
+*/10  *  *  *  *  bash /home/your_username/monitoring.sh
+ │    │  │  │  │  └─ command
+ │    │  │  │  └──── day of week
+ │    │  │  └─────── month
+ │    │  └─────────── day of month
+ │    └───────────── hour
+ └────────────────── minute (every 10 minutes)
+```
 
 
-
-    */10             *              *               *              *           bash monitoring.sh
-
-                                  day of                        day of
-   minute          hour                          month                               command
-                                  month                          week
-
-**Figure 6: Fields of a crontab line.**
 Each task is defined on a single line, with five time fields followed by the command:
 • m (minute): 0 to 59.
 • h (hour): 0 to 23.
@@ -768,16 +681,16 @@ script runs at minutes 0, 10, 20, 30, 40 and 50 of every hour, every day. The ot
 mean there is no restriction on hour, day, month or weekday.
 To also run the script when the server starts, as the subject asks, add this second line:
 
-  @reboot bash /home/your_username/monitoring.sh
-
-
+```bash
+@reboot bash /home/your_username/monitoring.sh
+```
 Cron uses the system’s clock and time zone to decide when to run each task. The output of the job
 (including errors) is sent by email to the owner of the crontab, unless it is redirected. To check that
 the task was saved, list the crontab with:
 
-  sudo crontab -u root -l
-
-
+```bash
+sudo crontab -u root -l
+```
 During the peer review you will have to stop the script without modifying it. Since the script is only
 started by cron, you can comment out (or remove) its lines in the crontab with sudo crontab -u
 root -e, or stop the service with sudo systemctl stop cron.
@@ -789,94 +702,85 @@ root -e, or stop the service with sudo systemctl stop cron.
 ### Policies
 #### sudo policies
 The rules are described in the Red Hat documentation [41]. You can edit /etc/sudoers directly, but
-it is better to create a file in /etc/sudoers.d/: the changes are kept apart from the main file, which
+it is better to create a file in `/etc/sudoers.d/`: the changes are kept apart from the main file, which
 can be replaced when the system is updated. So, create a new file there:
 
-  sudo touch /etc/sudoers.d/sudo_config
-
-
+```bash
+sudo touch /etc/sudoers.d/sudo_config
+```
 (sudo ignores files in this directory whose names contain a . or end with ~, so avoid those characters
 in the file name.)
-sudo does not create a log directory by itself. The subject asks for the logs to be saved in /var/log/
-sudo/, so we create it:
+sudo does not create a log directory by itself. The subject asks for the logs to be saved in `/var/log/sudo/`, so we create it:
 
 
-  sudo mkdir /var/log/sudo
-
-
+```bash
+sudo mkdir /var/log/sudo
+```
 We use /var because it is the standard location for dynamic data that changes frequently during
 normal system operation, such as logs, caches and temporary files4.
-Now edit the file so that it looks like this (I recommend sudo visudo -f /etc/sudoers.d/
-sudo_config, because visudo checks the syntax before saving: a typo in a sudoers file can lock you
+Now edit the file so that it looks like this (I recommend sudo visudo -f /etc/sudoers.d/sudo_config, because visudo checks the syntax before saving: a typo in a sudoers file can lock you
 out of sudo):
 
-  # Number of password attempts allowed before sudo gives up (default is 3)
-  Defaults passwd_tries=3
-
-  # Message shown when the password is wrong (replace with your own text)
-  Defaults badpass_message="Error, Invalid password!"
-
-  # Text log file: one line per sudo command (who, when, which command, from where)
-  Defaults logfile="/var/log/sudo/sudo_config"
-
-  # Also record what the user types (log_input) and what the terminal prints
-  (log_output)
-  Defaults log_input, log_output
-
-  # Directory where those input/output recordings are stored
-  Defaults iolog_dir="/var/log/sudo"
-
-  # sudo only works from a real terminal (TTY), so it is blocked from scripts, cron
-  or remote tricks without a terminal
-  Defaults requiretty
-
-  # PATH used for commands run with sudo, ignoring the user's own PATH (prevents
-  running a fake binary placed in a user-controlled folder)
-  Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/
-  bin:/snap/bin"
-
-
-Files in /etc/sudoers.d/ should have the permissions 0440 (sudo chmod 440 /etc/sudoers.d/
-sudo_config); otherwise sudo may ignore or complain about them.
+```bash
+# Number of password attempts allowed before sudo gives up (default is 3)
+Defaults passwd_tries=3
+# Message shown when the password is wrong (replace with your own text)
+Defaults badpass_message="Error, Invalid password!"
+# Text log file: one line per sudo command (who, when, which command, from where)
+Defaults logfile="/var/log/sudo/sudo_config"
+# Also record what the user types (log_input) and what the terminal prints
+(log_output)
+Defaults log_input, log_output
+# Directory where those input/output recordings are stored
+Defaults iolog_dir="/var/log/sudo"
+# sudo only works from a real terminal (TTY), so it is blocked from scripts, cron
+or remote tricks without a terminal
+Defaults requiretty
+# PATH used for commands run with sudo, ignoring the user's own PATH (prevents
+running a fake binary placed in a user-controlled folder)
+Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/
+bin:/snap/bin"
+```
+Files in `/etc/sudoers.d/` should have the permissions 0440 (sudo chmod 440 /etc/sudoers.d/sudo_config); otherwise sudo may ignore or complain about them.
 
 
 
 
-    Its main purpose is to store files that grow or are written to continuously, which allows the static system binaries
-in /usr to remain read-only.
+The `/var` directory stores files that grow or are written to continuously, allowing the static system binaries in `/usr` to remain read-only.
 
 
 #### Password policies
 ##### Password expiration
-First, edit /etc/login.defs. Find the lines with the variables below and change them like this:
+First, edit `/etc/login.defs`. Find the lines with the variables below and change them like this:
 
-  # Password aging controls:
-  #
-  #       PASS_MAX_DAYS   Maximum number of days a password may be used.
-  #       PASS_MIN_DAYS   Minimum number of days allowed between password changes.
-  #       PASS_WARN_AGE   Number of days warning given before a password expires.
-  #
-  PASS_MAX_DAYS   30
-  PASS_MIN_DAYS   2
-  PASS_WARN_AGE   7
-
-
+```bash
+# Password aging controls:
+#
+#       PASS_MAX_DAYS   Maximum number of days a password may be used.
+#       PASS_MIN_DAYS   Minimum number of days allowed between password changes.
+#       PASS_WARN_AGE   Number of days warning given before a password expires.
+#
+PASS_MAX_DAYS   30
+PASS_MIN_DAYS   2
+PASS_WARN_AGE   7
+```
 This looks right, but it does not work for the users that already exist. As the manual page man
 login.defs says [42]:
 
 
-  PASS_MAX_DAYS, PASS_MIN_DAYS and PASS_WARN_AGE are only used at the time of account creation.
-  Any changes to these settings won’t affect existing accounts.
-
+```bash
+PASS_MAX_DAYS, PASS_MIN_DAYS and PASS_WARN_AGE are only used at the time of account creation.
+Any changes to these settings won’t affect existing accounts.
+```
 To apply the policy to the existing users, including root, use:
 
-  sudo chage -M 30 -m 2 -W 7 <username>
-
-
+```bash
+sudo chage -M 30 -m 2 -W 7 <username>
+```
 chage stands for “change age”. It is a command-line utility used to view and modify the password
-aging information of a user, which is stored in /etc/shadow5. The options map directly to the variables
+aging information of a user, which is stored in `/etc/shadow`5. The options map directly to the variables
 above: -M is the maximum number of days, -m the minimum and -W the warning period. Check the
-result with sudo chage -l <username>.
+result with `sudo chage -l <username>`.
 
   Order matters. With a minimum of 2 days, passwd refuses to change a password that was changed
   less than 2 days ago. So change the passwords (see the end of the next section) before running
@@ -884,92 +788,73 @@ result with sudo chage -l <username>.
 
 
 ##### Password strength (PAM)
-The expiration rules in /etc/login.defs only control when a password must be changed. To control
+The expiration rules in `/etc/login.defs` only control when a password must be changed. To control
 how strong a password must be, we use PAM (Pluggable Authentication Modules). PAM is the
-framework that Linux uses for authentication: programs such as login, sudo, passwd and ssh do not
-check passwords by themselves, they ask PAM, which runs the modules configured in /etc/pam.d/.
+framework that Linux uses for authentication: programs such as `login`, `sudo`, `passwd` and `ssh` do not
+check passwords by themselves; they ask PAM, which runs the modules configured in `/etc/pam.d/`.
 This allows the security policy to be changed in one place without touching any program.
-The module that checks the strength of passwords is pam_pwquality, provided by the libpam-
-pwquality package. First, install it:
 
+The module that checks password strength is `pam_pwquality`, provided by the
+`libpam-pwquality` package. First, install it:
 
-  sudo apt install libpam-pwquality
+```bash
+sudo apt install libpam-pwquality
+```
 
+Then edit `/etc/pam.d/common-password`, which holds the rules applied every time a password is
+created or changed. Find the line that loads `pam_pwquality.so`, which by default only has `retry=3`:
 
-Then edit /etc/pam.d/common-password, which holds the rules applied every time a password is
-created or changed. Find the line that loads pam_pwquality.so, which by default only has retry=3:
-
-     A file that only root can read. It stores the hashed passwords and the password aging information. It was introduced
-to separate sensitive authentication data from /etc/passwd, which is readable by everyone and only holds basic account
-details, such as user names and home directories.
-
-
- password           requisite                            pam_pwquality.so retry=3
-
+```text
+password requisite pam_pwquality.so retry=3
+```
 
 The subject has one rule that does not apply to root: the password must contain at least 7 characters
-that were not part of the previous password (difok). All the other rules apply to everyone, root
-included. A single pam_pwquality line cannot express this, because enforce_for_root applies every
-option to root, difok included. So we replace that line with four lines: a test, the rule for normal
+that were not part of the previous password (`difok`). All the other rules apply to everyone, root
+included. A single `pam_pwquality` line cannot express this, because `enforce_for_root` applies every
+option to root, `difok` included. So we replace that line with four lines: a test, the rule for normal
 users, another test and the rule for root:
 
- password [success=2 default=ignore] pam_succeed_if.so quiet user = root
- password requisite                    pam_pwquality.so retry=3 minlen=10 ucredit=-1
- dcredit=-1 lcredit=-1 maxrepeat=3 reject_username difok=7
- password [success=1 default=ignore] pam_succeed_if.so quiet user != root
- password requisite                    pam_pwquality.so retry=3 minlen=10 ucredit=-1
- dcredit=-1 lcredit=-1 maxrepeat=3 reject_username difok=0 enforce_for_root
+```text
+password [success=2 default=ignore] pam_succeed_if.so quiet user = root
+password requisite pam_pwquality.so retry=3 minlen=10 ucredit=-1 dcredit=-1 lcredit=-1 maxrepeat=3 reject_username difok=7
+password [success=1 default=ignore] pam_succeed_if.so quiet user != root
+password requisite pam_pwquality.so retry=3 minlen=10 ucredit=-1 dcredit=-1 lcredit=-1 maxrepeat=3 reject_username difok=0 enforce_for_root
+```
 
+**How it works**
+1. If the user is root, skip the next 2 lines and go to line 4. Otherwise, continue to line 2.
+2. Rule for normal users, with `difok=7`.
+3. Reached only by normal users that passed line 2: skip line 4, so they never go through the rule for root.
+4. Rule for root: the same rules, but with `difok=0`, which disables that check, and with `enforce_for_root`, so root still has to follow the others.
 
-How it works
-### If the user is root, skip the next 2 lines and go to line 4. Otherwise, continue to line 2.
-### Rule for normal users, with difok=7.
-### Reached only by normal users that passed line 2: skip line 4, so they never go through the rule
-   of root.
-### Rule for root: the same rules, but with difok=0, which disables that check, and with
-   enforce_for_root, so root still has to follow the others.
+**Structure of the lines**
+- `password`: the rule applies when a password is being set or changed.
+- `requisite`: if the password fails the check, it is rejected immediately and the process stops.
+- `[success=N default=ignore]`: if the module succeeds, skip the next N lines; otherwise, ignore the result and continue with the next line.
+- `pam_succeed_if.so`: succeeds when a condition is true. `quiet` avoids logging and `user = root` tests the name of the user whose password is being changed.
+- `pam_pwquality.so`: the module that checks password strength.
 
-Structure of the lines
-• password: the rule applies when a password is being set or changed.
-• requisite: if the password fails the check, it is rejected immediately and the process stops.
-• [success=N default=ignore]: if the module succeeds, skip the next N lines; otherwise, ignore the
-  result and continue with the next line.
-• pam_succeed_if.so: succeeds when a condition is true. quiet avoids logging and user = root
-  tests the name of the user whose password is being changed.
-• pam_pwquality.so: the module that checks the strength of the password.
-Options of pam_pwquality
-• retry=3: the user has 3 attempts to enter a valid new password before the command fails.
-• minlen=10: the password must have at least 10 characters.
-• ucredit=-1: at least 1 uppercase letter. A negative value means “at least this many”; a positive
-  value would only give a bonus to the length.
-• dcredit=-1: at least 1 digit.
-• lcredit=-1: at least 1 lowercase letter.
-• maxrepeat=3: no more than 3 identical consecutive characters (for example, aaaa is rejected).
-• reject_username: the password cannot contain the user name, forwards or backwards.
-• difok=7: at least 7 characters of the new password must be different from the old one (normal
-  users only; on the line of root it is 0).
-• enforce_for_root: the rules also apply to root, who by default could bypass them (only on the
-  line of root, since normal users do not need it).
-These rules are only checked when a password is changed. Passwords that were set before the
-configuration are not evaluated again, so after applying it, change them with passwd (for the user)
-and sudo passwd root (for root), as the subject requires.
-To test it, change the password of a normal user to one that shares more than 3 characters with the
-old one: it must be rejected by difok. Do the same as root: it must be accepted, as long as it meets
+**Options of `pam_pwquality`**
+- `retry=3`: the user has 3 attempts to enter a valid new password before the command fails.
+- `minlen=10`: the password must have at least 10 characters.
+- `ucredit=-1`: at least 1 uppercase letter. A negative value means “at least this many”; a positive value would only give a bonus to the length.
+- `dcredit=-1`: at least 1 digit.
+- `lcredit=-1`: at least 1 lowercase letter.
+- `maxrepeat=3`: no more than 3 identical consecutive characters (for example, `aaaa` is rejected).
+- `reject_username`: the password cannot contain the user name, forwards or backwards.
+- `difok=7`: for normal users, at least 7 characters must differ from the previous password.
+- `difok=0 enforce_for_root`: root is not subject to the `difok` requirement, but must follow the other rules because of `enforce_for_root`.
 
-
-
-the other rules. A short password must be rejected in both cases. Keep a root session open while
-testing, since a mistake in this file can prevent passwords from being changed.
 
 ### Submission: signature and snapshots
 Only the README.md and a signature.txt are submitted to Git; the VM itself must never be in the
 repository. The signature is the SHA-1 hash of the virtual disk file (.vdi in VirtualBox, .qcow2 in
 UTM), taken from the folder where the VMs are saved (~/VirtualBox VMs/ on Linux and macOS):
 
-  sha1sum rocky_serv.vdi          # Linux
-  shasum rocky_serv.vdi           # macOS
-
-
+```bash
+sha1sum rocky_serv.vdi          # Linux
+shasum rocky_serv.vdi           # macOS
+```
 Paste the result in signature.txt. The hash changes as soon as the VM is started again, so the disk
 file should be duplicated (or a snapshot used) before the first boot after taking the signature. Each
 defense must start with no snapshots; a snapshot dedicated to the defense is created and deleted at
@@ -1062,4 +947,3 @@ its end. If the signature in the repository differs from the one of the VM, the 
      configuring-basic-system-settings
 [42] “login.defs(5) manual page.” [Online]. Available: https://man.archlinux.org/man/core/shadow/
      login.defs.5.en
-
