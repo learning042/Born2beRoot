@@ -23,7 +23,7 @@ At the root of the repository, submit only `README.md` and `signature.txt`. Neve
 
 ### Overview of the choices
 
-- **Operating system:** Debian (latest stable, no testing/unstable) with VirtualBox. Debian is the option recommended for people new to system administration, has a huge package repository and AppArmor already enabled by default. Rocky Linux would be a good choice for enterprise-style servers, but its setup (SELinux, firewalld) is more complex. The detailed comparisons are in Table 7 (Debian vs. Rocky Linux), Table 5 (AppArmor vs. SELinux), Table 8 (UFW vs. firewalld) and Table 3 (VirtualBox vs. UTM).
+- **Operating system:** Debian (latest stable, no testing/unstable) with VirtualBox. Debian is the option recommended for people new to system administration, has a huge package repository and AppArmor already enabled by default. Rocky Linux would be a good choice for enterprise-style servers, but its setup (SELinux, firewalld) is more complex. The detailed comparisons are in Table 7 (Debian vs. Rocky Linux), Table 5 (AppArmor vs. SELinux), Table 9 (UFW vs. firewalld), Table 8 (NAT vs. Bridged Adapter) and Table 3 (VirtualBox vs. UTM).
 - **Partitioning:** encrypted partitions with LUKS and LVM on top, following the structure of the subject's example: an unencrypted `/boot`, and logical volumes for `/` (root), swap and `/home`, all inside the encrypted device (see section 3 and Figure 4).
 - **Security policies:** AppArmor running at startup; UFW active with only port 4242 open; SSH on port 4242 with root login disabled; a strict `sudo` configuration (3 attempts, custom error message, input/output logs in `/var/log/sudo/`, TTY required and restricted `secure_path`); a strong password policy (30-day expiration, 2-day minimum, 7-day warning, `pam_pwquality` rules).
 - **User management:** besides `root`, a user with my login that belongs to the `sudo` and `user42` groups; hostname equal to my login ending with `42`.
@@ -67,7 +67,9 @@ Hypervisors are also classified into two types, which should not be confused wit
 - **Type 1 (bare metal)**: the hypervisor is installed directly on the hardware and works like a minimal operating system whose only job is to run VMs. There is no other OS in between, so the VMs reach the hardware with little overhead. It is the usual choice for servers and data centers. Examples: VMware ESXi and Xen.
 - **Type 2 (hosted)**: the hypervisor is an ordinary application that runs on a normal host operating system (Windows, macOS, Linux). When a VM needs the hardware, the request goes through the hypervisor and then through the host OS, which adds a layer. In exchange, it is easy to install and use on a personal computer. Examples: VirtualBox (used in this project) and VMware Workstation.
 
-**Figure 1: Type 1 and type 2 hypervisors**
+Read the figure from the bottom to the top: each box rests on the one below it. In type 1, the hypervisor sits directly on the hardware; in type 2, the host OS sits between the hardware and the hypervisor.
+
+**Figure 1: Type 1 and type 2 hypervisors. In type 1 the hypervisor controls the hardware; in type 2 the host operating system does, and the hypervisor is just one of its applications.**
 
 ```text
 TYPE 1 — BARE METAL                 TYPE 2 — HOSTED
@@ -87,8 +89,6 @@ TYPE 1 — BARE METAL                 TYPE 2 — HOSTED
                                    │ Hardware                     │
                                    └──────────────────────────────┘
 ```
-
-Read from the bottom up: in type 1, the hypervisor sits directly on the hardware. In type 2, the host OS sits between the hardware and the hypervisor.
 
 | Feature | Type 1 (bare metal) | Type 2 (hosted) |
 |---|---|---|
@@ -315,27 +315,121 @@ The subject also requires disabling SSH login as `root`. In the same file, find 
 sudo service ssh restart
 ```
 
-To connect to the VM from your host, add a port forwarding rule in VirtualBox (`Settings` -> `Network` -> `Advanced` -> `Port Forwarding`): guest port `4242` (the VM) and host port `4242` (your computer). Any free port works on the host; here the same number is used on both sides, so keep in mind which is which: the host port is where the client connects, and the guest port is where `sshd` listens. Then connect with:
+##### 5.2.1. Connecting to the VM using NAT
+
+By default, VirtualBox often uses NAT for the VM's network adapter. In this mode, the VM is behind a virtual network, so the host cannot directly connect to it using its IP address. Instead, we configure a port forwarding rule in VirtualBox (`Settings` -> `Network` -> `Advanced` -> `Port Forwarding`).
+
+For example, configure the following rule:
+
+- Host port: `4241`
+- Guest port: `4242`
+
+The host port can be any free port. Using a different port makes it easier to distinguish between the host and the VM.
+
+Then connect with:
 
 ```bash
-ssh <VM_user>@localhost -p 4242
+ssh <VM_user>@localhost -p 4241
 ```
 
-The `-p` option selects a custom port. The client connects to port `4242` of the host; VirtualBox forwards that traffic to port `4242` of the VM, where `sshd` is listening. To connect from another machine, use the host's IP address instead of `localhost`.
+The `-p` option selects a custom port. The client connects to port `4241` of the host; VirtualBox forwards that traffic to port `4242` of the VM, where `sshd` is listening.
 
-**Figure 5: Path of an SSH connection to the VM through port forwarding**
+**Figure 5: NAT with port forwarding: the host reaches the VM only through the forwarded port**
 
 ```text
-SSH client on host
-  ssh <VM_user>@localhost -p 4242
-          │
-          ▼
-VirtualBox port forwarding
-  host port 4242 ───────────────▶ guest port 4242
-                                      │
-                                      ▼
-                              sshd listening on 4242
+┌─ Host (physical computer) ────────────────────────────────────────────────────┐
+│                                                                               │
+│  ┌────────────────────┐     ┌────────────────────┐     ┌────────────────────┐ │
+│  │ Terminal of host   │ ──▶ │ VirtualBox NAT     │ ──▶ │ VM                 │ │
+│  │ ssh user@localhost │     │ port forwarding    │     │ IP 10.0.2.15       │ │
+│  │ -p 4241            │     │ host 4241 → 4242   │     │ sshd on port 4242  │ │
+│  │                    │     │                    │     │ (private network)  │ │
+│  └────────────────────┘     └────────────────────┘     └────────────────────┘ │
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+
+VM → Internet:      ✓ goes out through the host (e.g., apt)
+Other devices → VM: ✗ the VM is hidden behind NAT
 ```
+
+##### 5.2.2. Alternative: Bridged Adapter
+
+Another way to connect to the VM is to use Bridged Adapter instead of NAT. This option is available in VirtualBox under `Settings` -> `Network` -> `Attached to`.
+
+In this mode, the VM behaves like another device connected to the same physical network as the host. It receives its own IP address, usually through DHCP. Unlike NAT, no port forwarding rule is required.
+
+To find the VM's IP address, run:
+
+```bash
+hostname -I
+```
+
+Alternatively, use:
+
+```bash
+ip -4 addr
+```
+
+Look for the IPv4 address assigned to the network interface connected to the bridged adapter. The address depends on the network's configuration and DHCP server. For example, a network might assign an address such as `10.11.123.45`, `192.168.1.20` or `172.16.0.10`. These are examples of private IP address ranges, not fixed addresses or requirements.
+
+Then connect directly to the VM using its IP address and the SSH server's port:
+
+```bash
+ssh <VM_user>@<VM_IP> -p 4242
+```
+
+For example:
+
+```bash
+ssh user@192.168.1.20 -p 4242
+```
+
+In this case:
+
+- The client connects directly to the VM's IP address.
+- The connection uses port `4242`, where `sshd` is listening.
+- No port forwarding rule is necessary.
+- Other devices on the same network may also connect to the VM, provided that network routing and firewall rules allow it.
+
+**Figure 6: Bridged Adapter: the VM is one more device on the physical network, with its own IP**
+
+```text
+┌─ Physical network (example: 192.168.1.0/24) ───────────────────────────────────┐
+│                                                                                │
+│                ┌────────────────────────────────────┐                          │
+│                │ Router / switch                    │                          │
+│                │ gives an IP to each device (DHCP)  │                          │
+│                └────────────────────────────────────┘                          │
+│            ↕                      ↕                       ↕                    │
+│  ┌──────────────────┐   ┌───────────────────┐   ┌──────────────────┐           │
+│  │ Host             │   │ VM                │   │ Other device     │           │
+│  │ IP 192.168.1.10  │   │ IP 192.168.1.20   │   │ IP 192.168.1.30  │           │
+│  │                  │   │ sshd on port 4242 │   │                  │           │
+│  └──────────────────┘   └───────────────────┘   └──────────────────┘           │
+│                                                                                │
+│  ssh user@192.168.1.20 -p 4242 works from the host and from the other devices. │
+└────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Unlike the NAT example, the connection does not go through a host port. The VM has its own IP address on the network.
+
+##### 5.2.3. Choosing between the two methods
+
+- *NAT with port forwarding:* useful when you only need to connect to the VM from the host. The host connects to `localhost` using the forwarded port.
+- *Bridged Adapter:* useful when you want the VM to behave like a separate device on the network and be accessible directly through its IP address.
+
+| Feature | NAT + port forwarding | Bridged Adapter |
+|---|---|---|
+| IP of the VM | Private, behind VirtualBox (e.g., `10.0.2.15`) | Own IP on the physical network (DHCP) |
+| Reached from the host | `localhost` + forwarded port (`4241`) | VM's IP + port `4242` |
+| Reached from other devices | No | Yes, if routing and firewalls allow it |
+| Port forwarding rule | Required | Not required |
+| VM reaches the Internet | Yes, through the host | Yes, through the router |
+| Typical use | Only the host connects to the VM | VM behaves like a separate machine on the network |
+
+**Table 8: NAT vs. Bridged Adapter**
+
+Both methods allow SSH connections to the VM on port `4242`. The difference is how the network connection reaches the VM.
 
 ### 6. Firewall
 
@@ -367,7 +461,7 @@ By default, UFW denies all incoming traffic and allows all outgoing traffic, so 
 | Learning curve | Low | Medium |
 | Best suited for | Simple servers and personal machines | Complex setups with several networks or interfaces |
 
-**Table 8: Comparison between UFW and firewalld**
+**Table 9: Comparison between UFW and firewalld**
 
 ### 7. User and group management
 
@@ -386,7 +480,7 @@ Linux identifies users and groups internally by numbers, not by names [37]. A UI
 | `id <username>` | Show the UID, GID and all groups of a user. |
 | `sudo passwd <username>` | Change a user's password. |
 
-**Table 9: Commands to manage users and groups**
+**Table 10: Commands to manage users and groups**
 
 #### 7.1. The user and the user42 group
 
@@ -455,7 +549,7 @@ The subject asks for a script, `monitoring.sh`, written in `bash`, that shows in
 | `journalctl` | Queries the journal of systemd, the suite that runs as the first process (PID 1) and manages the system's background services. Here it is used to count the commands executed with `sudo`. |
 | `wall` | "Write all": sends a message to the terminals of all logged users. |
 
-**Table 10: Commands used in the monitoring script**
+**Table 11: Commands used in the monitoring script**
 
 #### 8.1. Units: MB vs. MiB
 
@@ -473,7 +567,7 @@ Why 1024? Computers work in binary, and memory is addressed in powers of two, so
 | Gigabyte | GB | $10^9 = 1,000,000,000$ | Decimal (SI) |
 | Gibibyte | GiB | $2^{30} = 1,073,741,824$ | Binary (IEC) |
 
-**Table 11: Decimal and binary units**
+**Table 12: Decimal and binary units**
 
 The difference grows with the prefix: 1 GiB is about 7.4% larger than 1 GB. That is why a disk sold as 500 GB appears as roughly 466 GiB in the tools that count in powers of 1024.
 
@@ -484,7 +578,7 @@ The tools of the script can print in both systems:
 | `free` | `--mega`, `--giga` | `--mebi` (or `-m`), `--gibi` (or `-g`) |
 | `df` | `--block-size=MB`, `--block-size=GB` | `--block-size=M` (or `-m`), `--block-size=G` |
 
-**Table 12: Options to choose the unit**
+**Table 13: Options to choose the unit**
 
 For `df`, the option that chooses the unit is `--block-size=SIZE` (short form `-B`). `SIZE` is a number (1 by default) followed by a unit: `M`, `G`... mean powers of 1024 (MiB, GiB), while `MB`, `GB`... mean powers of 1000. So `--block-size=MB` shows everything in MB, and `-m` is just a shortcut for `--block-size=1M`. `-BMB` is the short form of `--block-size=MB`.
 
@@ -506,8 +600,8 @@ arch=$(uname -a)
 cpu_physical=$(lscpu | awk '/^Socket\(s\):/ {print $2}')
 cpu_virtual=$(grep -c "^processor" /proc/cpuinfo)
 
-# Units: decimal everywhere (MB and GB are powers of 1000).
-# See the section "Units: MB vs. MiB".
+# Units: decimal everywhere (MB and GB are powers of 1000)
+# See the section "Units: MB vs. MiB"
 
 # RAM (in MB)
 ram_total=$(free --mega | awk '$1 == "Mem:" {print $2}')
@@ -515,16 +609,16 @@ ram_used=$(free --mega | awk '$1 == "Mem:" {print $3}')
 ram_pct=$(free --mega | awk '$1 == "Mem:" {printf("%.2f", $3 / $2 * 100)}')
 
 # Disk: only real devices ("^/dev/"), without /boot.
-# df -BMB (--block-size=MB) prints in MB (1000^2 bytes); the total is converted to GB (/ 1000).
+# df -BMB(--block-size=MB) prints in MB (1000^2 bytes); the total is converted to GB
 disk_used=$(df -BMB | grep "^/dev/" | grep -v "/boot" | awk '{used += $3} END {print used}')
 disk_total=$(df -BMB | grep "^/dev/" | grep -v "/boot" | awk '{total += $2} END {printf("%.1f", total / 1000)}')
 disk_pct=$(df -BMB | grep "^/dev/" | grep -v "/boot" | awk '{used += $3; total += $2} END {printf("%d", used / total * 100)}')
 
 # CPU load: 100 - idle (column 15 of the last vmstat sample)
-cpu_load=$(vmstat 1 2 | tail -n 1 | awk '{printf("%.1f%%", 100 - $15)}')
+cpu_load=$(vmstat 1 2 |  tail -n 1  | awk '{printf("%.1f", 100 - $15)}')
 
 # Last boot
-last_boot=$(who -b | awk '{print $3 " " $4}')
+last_boot=$(who -b | awk '$1 == "system" {print $3 " " $4}')
 
 # LVM in use?
 lvm_use=$(if [ "$(lsblk | grep -c "lvm")" -gt 0 ]; then echo yes; else echo no; fi)
@@ -542,20 +636,19 @@ mac_addr=$(ip link | grep "link/ether" | awk '{print $2}')
 # Number of commands executed with sudo
 sudo_cmds=$(journalctl _COMM=sudo | grep -c "COMMAND")
 
-wall "
-    #Architecture: $arch
-    #Physical CPU: $cpu_physical
-    #vCPU: $cpu_virtual
-    #Memory Usage: $ram_used/${ram_total}MB ($ram_pct%)
-    #Disk Usage: ${disk_used}MB/${disk_total}GB ($disk_pct%)
-    #CPU load: $cpu_load
-    #Last boot: $last_boot
-    #LVM use: $lvm_use
-    #TCP Connections: $tcp_conn ESTABLISHED
-    #User log: $users_log
-    #Network: IP $ip_addr ($mac_addr)
-    #Sudo: $sudo_cmds cmd
-"
+printf '%s\n' \
+"#Architecture: $arch" \
+"#Physical CPU: $cpu_physical" \
+"#vCPU: $cpu_virtual" \
+"#Memory Usage: $ram_used/${ram_total}MB ($ram_pct%)" \
+"#Disk Usage: ${disk_used}MB/${disk_total}GB ($disk_pct%)" \
+"#CPU load: $cpu_load%" \
+"#Last boot: $last_boot" \
+"#LVM use: $lvm_use" \
+"#TCP Connections: $tcp_conn ESTABLISHED" \
+"#User log: $users_log" \
+"#Network: IP $ip_addr ($mac_addr)" \
+"#Sudo: ${sudo_cmds:-0} cmd"
 ```
 
 #### 8.2. Crontab
@@ -575,13 +668,13 @@ sudo crontab -u root -e
 At the end of the file, we add the line that schedules the script (with the real path of the file):
 
 ```text
-*/10 * * * * bash /home/your_username/monitoring.sh
+*/10 * * * * sh /home/your_username/monitoring.sh | wall
 ```
 
-**Figure 6: Fields of a crontab line**
+**Figure 7: Fields of a crontab line**
 
 ```text
-*/10   *     *          *       *            bash monitoring.sh
+*/10   *     *          *       *            sh monitoring.sh
 minute hour  day of     month   day of        command
              month              week
 ```
@@ -600,7 +693,7 @@ An asterisk (`*`) means "any value". The `*/10` in the minute field means "every
 To also run the script when the server starts, as the subject asks, add this second line:
 
 ```text
-@reboot bash /home/your_username/monitoring.sh
+@reboot sh /home/your_username/monitoring.sh
 ```
 
 Cron uses the system's clock and time zone to decide when to run each task. The output of the job (including errors) is sent by email to the owner of the crontab, unless it is redirected. To check that the task was saved, list the crontab with:
@@ -656,11 +749,7 @@ Defaults  requiretty
 Defaults  secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
 ```
 
-Files in `/etc/sudoers.d/` should have the permissions `0440`; otherwise `sudo` may ignore or complain about them:
-
-```bash
-sudo chmod 440 /etc/sudoers.d/sudo_config
-```
+Files in `/etc/sudoers.d/` should have the permissions `0440` (`sudo chmod 440 /etc/sudoers.d/sudo_config`); otherwise `sudo` may ignore or complain about them.
 
 #### 9.2. Password policies
 
@@ -696,59 +785,65 @@ sudo chage -M 30 -m 2 -W 7 <username>
 
 ##### 9.2.2. Password strength (PAM)
 
-The expiration rules in `/etc/login.defs` only control when a password must be changed. To control how strong a password must be, we use PAM (Pluggable Authentication Modules). PAM is the framework that Linux uses for authentication: programs such as `login`, `sudo`, `passwd` and `ssh` do not check passwords by themselves, they ask PAM, which runs the modules configured in `/etc/pam.d/`. This allows the security policy to be changed in one place without touching any program.
+The expiration rules in `/etc/login.defs` only control when a password must be changed. To control how strong a password must be, we use PAM (Pluggable Authentication Modules). PAM is the framework that Linux uses for authentication: programs such as `login`, `sudo`, `passwd` and `ssh` do not check passwords by themselves; they ask PAM, which runs the modules configured in `/etc/pam.d/`. This allows the security policy to be changed in one place without modifying each program.
 
-The module that checks the strength of passwords is `pam_pwquality`, provided by the `libpam-pwquality` package. First, install it:
+The module that checks password strength is `pam_pwquality`, provided by the `libpam-pwquality` package. First, install it:
 
 ```bash
 sudo apt install libpam-pwquality
 ```
 
-Then edit `/etc/pam.d/common-password`, which holds the rules applied every time a password is created or changed. Find the line that loads `pam_pwquality.so`, which by default only has `retry=3`:
+Then edit `/etc/pam.d/common-password`, which holds the rules applied when a password is created or changed. Find the line that loads `pam_pwquality.so`, which by default only has `retry=3`:
 
 ```text
-password        requisite                       pam_pwquality.so retry=3
+password requisite pam_pwquality.so retry=3
 ```
 
-The subject has one rule that does not apply to root: the password must contain at least 7 characters that were not part of the previous password (`difok`). All the other rules apply to everyone, root included. A single `pam_pwquality` line cannot express this, because `enforce_for_root` applies every option to root, `difok` included. So we replace that line with four lines: a test, the rule for normal users, another test and the rule for root:
+Replace it with:
 
 ```text
-password  [success=2 default=ignore]  pam_succeed_if.so quiet user = root
-password  requisite                   pam_pwquality.so retry=3 minlen=10 ucredit=-1 dcredit=-1 lcredit=-1 maxrepeat=3 reject_username difok=7
-password  [success=1 default=ignore]  pam_succeed_if.so quiet user != root
-password  requisite                   pam_pwquality.so retry=3 minlen=10 ucredit=-1 dcredit=-1 lcredit=-1 maxrepeat=3 reject_username difok=0 enforce_for_root
+password requisite pam_pwquality.so retry=3 minlen=10 ucredit=-1 lcredit=-1 dcredit=-1 maxrepeat=3 reject_username difok=7 enforce_for_root
 ```
+
+The subject has one rule that does not apply to the root password: the new password must differ from the previous password by at least 7 character changes (`difok`). All the other password quality rules apply to root as well.
+
+This can be configured with a single `pam_pwquality` line. There is no need to create separate rules for root and normal users because `pam_pwquality` already handles the old-password comparison differently when root changes a password.
 
 **How it works**
 
-1. If the user is root, skip the next 2 lines and go to line 4. Otherwise, continue to line 2.
-2. Rule for normal users, with `difok=7`.
-3. Reached only by normal users that passed line 2: skip line 4, so they never go through the rule of root.
-4. Rule for root: the same rules, but with `difok=0`, which disables that check, and with `enforce_for_root`, so root still has to follow the others.
+- When a normal user changes their own password, they must provide their old password. `pam_pwquality` can compare the old and new passwords and enforce `difok=7`.
+- When root changes another user's password, root does not need to provide that user's old password. Therefore, the comparison required by `difok` cannot be performed.
+- When root changes the root password, root is also not asked for the old password. Consequently, the comparison required by `difok` is not performed.
+- `enforce_for_root` ensures that password quality failures are enforced when changing the root password. Without this option, root can normally set a password that fails the quality checks, even though warnings may be displayed.
 
-**Structure of the lines**
+**Structure of the line**
 
 - `password`: the rule applies when a password is being set or changed.
-- `requisite`: if the password fails the check, it is rejected immediately and the process stops.
-- `[success=N default=ignore]`: if the module succeeds, skip the next `N` lines; otherwise, ignore the result and continue with the next line.
-- `pam_succeed_if.so`: succeeds when a condition is true. `quiet` avoids logging and `user = root` tests the name of the user whose password is being changed.
-- `pam_pwquality.so`: the module that checks the strength of the password.
+- `requisite`: if the module rejects the password, the process fails immediately.
+- `pam_pwquality.so`: the module responsible for checking password quality.
 
 **Options of `pam_pwquality`**
 
-- `retry=3`: the user has 3 attempts to enter a valid new password before the command fails.
-- `minlen=10`: the password must have at least 10 characters.
-- `ucredit=-1`: at least 1 uppercase letter. A negative value means "at least this many"; a positive value would only give a bonus to the length.
-- `dcredit=-1`: at least 1 digit.
-- `lcredit=-1`: at least 1 lowercase letter.
-- `maxrepeat=3`: no more than 3 identical consecutive characters (for example, `aaaa` is rejected).
-- `reject_username`: the password cannot contain the user name, forwards or backwards.
-- `difok=7`: at least 7 characters of the new password must be different from the old one (normal users only; on the line of root it is `0`).
-- `enforce_for_root`: the rules also apply to root, who by default could bypass them (only on the line of root, since normal users do not need it).
+- `retry=3`: the user has up to 3 attempts to enter a valid new password before the command fails.
+- `minlen=10`: the password must have at least 10 characters. Since the credit values below are negative, they do not provide additional length bonuses.
+- `ucredit=-1`: requires at least 1 uppercase letter. A negative value means "at least this many"; a positive value would give a bonus towards the minimum length.
+- `lcredit=-1`: requires at least 1 lowercase letter.
+- `dcredit=-1`: requires at least 1 digit.
+- `maxrepeat=3`: no more than 3 identical consecutive characters are allowed (for example, `aaaa` is rejected).
+- `reject_username`: the password cannot contain the user's name in a recognizable form.
+- `difok=7`: requires at least 7 character changes between the old and new passwords. This comparison is only possible when the old password is available.
+- `enforce_for_root`: makes password quality checks mandatory when changing the root password. Without it, root can normally bypass failed quality checks.
 
-These rules are only checked when a password is changed. Passwords that were set before the configuration are not evaluated again, so after applying it, change them with `passwd` (for the user) and `sudo passwd root` (for root), as the subject requires.
+These rules are only checked when a password is changed. Passwords that were set before the configuration are not evaluated again. After applying the configuration, change the passwords with `passwd` (for normal users) and `sudo passwd root` (for root), as required by the subject.
 
-To test it, change the password of a normal user to one that shares more than 3 characters with the old one: it must be rejected by `difok`. Do the same as root: it must be accepted, as long as it meets the other rules. A short password must be rejected in both cases. Keep a root session open while testing, since a mistake in this file can prevent passwords from being changed.
+**Testing the configuration**
+
+1. **Normal user:** Change the password using `passwd`. Try a new password that differs from the old one by fewer than 7 character changes. It should be rejected by `difok`.
+2. **Root resetting another user:** Use `sudo passwd username`. The old-password comparison is skipped because root does not need to provide the user's previous password. The other quality checks should still apply.
+3. **Root password:** Use `sudo passwd root`. The other quality checks must be enforced because of `enforce_for_root`. The `difok` comparison is skipped because root is not asked for the previous password.
+4. **Short passwords:** Try a password that does not meet the minimum length. It should be rejected for both normal users and root.
+
+Keep a root session open while testing, since a mistake in this file can prevent passwords from being changed.
 
 ### 10. Submission: signature and snapshots
 
@@ -812,8 +907,7 @@ This saves only the 40-character hash in `signature.txt`, without the file name 
 AI (Claude) was used as a support tool, not to replace my own work on the VM:
 
 - **Review and correction of this report:** checking technical statements and correcting errors (for example, the UFW/firewalld "default distributions" row, the Debian default firewall row and the VirtualBox host systems row).
-- **Explanations to understand concepts:** how AppArmor is checked on Debian, how `pam_pwquality` options and the `pam_succeed_if` rules work, the difference between `lscpu` and `/proc/cpuinfo` for counting physical CPUs, and how `sha1sum` and `awk` produce the hash saved in `signature.txt`.
-- **Formatting:** converting the report written in Typst to this `README.md`.
+- **Explanations to understand concepts:** how AppArmor is checked on Debian, how the `pam_pwquality` options work (including why `difok` cannot be checked when root changes a password and what `enforce_for_root` does), the difference between `lscpu` and `/proc/cpuinfo` for counting physical CPUs, how `sha1sum` and `awk` produce the hash saved in `signature.txt`, and the difference between NAT with port forwarding and Bridged Adapter.
+- **Formatting:** converting the report written in Typst to this `README.md`, and creating the diagrams (as text in the README and as Typst figures in the article).
 
 The configuration of the virtual machine, the monitoring script and the explanations in the defense are my own responsibility, and I verified the commands in the VM before relying on them.
-
